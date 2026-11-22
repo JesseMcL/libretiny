@@ -148,7 +148,18 @@ int SerialClass::peek() {
 }
 
 int SerialClass::read() {
-	return this->rxBuf ? this->rxBuf->read_char() : -1;
+	if (!this->rxBuf)
+		return -1;
+	// The family's RX interrupt calls store_char(), which does _numElems++,
+	// while read_char() here does _numElems--. Neither is atomic: an interrupt
+	// between read_char()'s load and store of _numElems loses every byte that
+	// interrupt stored from the count. available() then under-reports for good
+	// and the newest bytes stay unreadable until more arrive.
+	int ch;
+	taskENTER_CRITICAL();
+	ch = this->rxBuf->read_char();
+	taskEXIT_CRITICAL();
+	return ch;
 }
 
 #if LT_HW_UART0

@@ -21,7 +21,12 @@ int SoftwareSerial::peek() {
 }
 
 int SoftwareSerial::read() {
-	return data.rx.buf->read_char();
+	// RX bytes are stored from an interrupt; see SerialClass::read()
+	int ch;
+	taskENTER_CRITICAL();
+	ch = data.rx.buf->read_char();
+	taskEXIT_CRITICAL();
+	return ch;
 }
 
 void SoftwareSerial::flush() {
@@ -34,7 +39,10 @@ size_t SoftwareSerial::write(uint8_t c) {
 	while (data.tx.buf->isFull()) {
 		yield();
 	}
+	// TX bytes are taken by an interrupt; see SerialClass::read()
+	taskENTER_CRITICAL();
 	data.tx.buf->store_char(c);
+	taskEXIT_CRITICAL();
 	if (data.tx.state == SS_IDLE) {
 		data.tx.state = SS_START;
 		this->startTx();
